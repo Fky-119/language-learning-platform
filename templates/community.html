@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+
+{% block title %}社区 - 多语种学习平台{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>学习社区</h1>
+    <p>与全球学习者交流互动</p>
+</div>
+
+<div class="community-container">
+    <div class="community-sidebar">
+        <div class="filter-bar">
+            <select id="langFilter" onchange="loadPosts()">
+                <option value="">全部语言</option>
+                <option value="English">英语</option>
+                <option value="Japanese">日语</option>
+                <option value="Korean">韩语</option>
+            </select>
+        </div>
+        {% if user %}
+        <button onclick="showPostForm()" class="btn btn-primary btn-block">
+            <i class="fas fa-plus"></i> 发布新帖
+        </button>
+        {% endif %}
+    </div>
+    
+    <div class="community-main">
+        <div id="postForm" class="post-form hidden">
+            <h3>发布新帖</h3>
+            <input type="text" id="postTitle" placeholder="标题" class="form-input">
+            <textarea id="postContent" placeholder="分享你的学习心得..." class="form-textarea"></textarea>
+            <select id="postLanguage" class="form-input">
+                <option value="English">英语</option>
+                <option value="Japanese">日语</option>
+                <option value="Korean">韩语</option>
+            </select>
+            <div class="form-actions">
+                <button onclick="submitPost()" class="btn btn-primary">发布</button>
+                <button onclick="hidePostForm()" class="btn btn-outline">取消</button>
+            </div>
+        </div>
+        
+        <div id="postsList" class="posts-list">
+            <!-- 动态加载 -->
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    async function loadPosts() {
+        const language = document.getElementById('langFilter').value;
+        const url = language ? `/api/posts?language=${language}` : '/api/posts';
+        
+        const res = await fetch(url);
+        const data = await res.json();
+        
+        const container = document.getElementById('postsList');
+        container.innerHTML = '';
+        
+        if (data.posts.length === 0) {
+            container.innerHTML = '<p class="empty-state">暂无帖子</p>';
+            return;
+        }
+        
+        data.posts.forEach(post => {
+            const card = document.createElement('div');
+            card.className = 'post-card';
+            card.innerHTML = `
+                <div class="post-header">
+                    <div class="post-author">
+                        <div class="author-avatar">${post.author.username[0].toUpperCase()}</div>
+                        <span class="author-name">${post.author.username}</span>
+                    </div>
+                    <span class="post-language">${post.language || '通用'}</span>
+                </div>
+                <h3 class="post-title">${post.title}</h3>
+                <p class="post-content">${post.content}</p>
+                <div class="post-footer">
+                    <span class="post-date">${new Date(post.created_at).toLocaleDateString()}</span>
+                    <div class="post-actions">
+                        <button onclick="likePost(${post.id})" class="btn-icon">
+                            <i class="fas fa-heart"></i> ${post.likes}
+                        </button>
+                        <a href="/api/post/${post.id}" class="btn-icon">
+                            <i class="fas fa-comment"></i> ${post.comment_count}
+                        </a>
+                    </div>
+                </div>
+            `;
+            container.appendChild(card);
+        });
+    }
+    
+    function showPostForm() {
+        document.getElementById('postForm').classList.remove('hidden');
+    }
+    
+    function hidePostForm() {
+        document.getElementById('postForm').classList.add('hidden');
+    }
+    
+    async function submitPost() {
+        const title = document.getElementById('postTitle').value;
+        const content = document.getElementById('postContent').value;
+        const language = document.getElementById('postLanguage').value;
+        
+        if (!title || !content) {
+            alert('请填写标题和内容');
+            return;
+        }
+        
+        const res = await fetch('/api/posts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title, content, language })
+        });
+        
+        const data = await res.json();
+        if (data.success) {
+            hidePostForm();
+            loadPosts();
+            alert('发布成功！');
+        } else {
+            alert(data.message);
+        }
+    }
+    
+    async function likePost(postId) {
+        await fetch(`/api/post/${postId}/like`, { method: 'POST' });
+        loadPosts();
+    }
+    
+    loadPosts();
+</script>
+{% endblock %}

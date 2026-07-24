@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block title %}登录 - 多语种学习平台{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+    <div class="auth-card">
+        <h2>欢迎回来</h2>
+        <p>登录你的学习账号</p>
+        <form id="loginForm">
+            <div class="form-group">
+                <label>用户名</label>
+                <input type="text" name="username" required placeholder="请输入用户名">
+            </div>
+            <div class="form-group">
+                <label>密码</label>
+                <input type="password" name="password" required placeholder="请输入密码">
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">登录</button>
+        </form>
+        <p class="auth-link">还没有账号？<a href="/register">立即注册</a></p>
+        <div class="demo-login">
+            <p>演示账号: demo_user / password</p>
+            <button onclick="demoLogin()" class="btn btn-outline btn-block">使用演示账号登录</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const formData = new FormData(e.target);
+        const data = {
+            username: formData.get('username'),
+            password: formData.get('password')
+        };
+        
+        const res = await fetch('/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+        
+        const result = await res.json();
+        if (result.success) {
+            window.location.href = '/dashboard';
+        } else {
+            alert(result.message);
+        }
+    });
+    
+    async function demoLogin() {
+        const res = await fetch('/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: 'demo_user', password: 'password' })
+        });
+        
+        const result = await res.json();
+        if (result.success) {
+            window.location.href = '/dashboard';
+        } else {
+            alert(result.message);
+        }
+    }
+</script>
+{% endblock %}

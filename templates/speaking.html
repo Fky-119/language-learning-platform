@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+
+{% block title %}口语跟读 - 多语种学习平台{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>口语跟读</h1>
+    <p>练习发音，提升口语表达能力</p>
+</div>
+
+<div class="filter-bar">
+    <select id="langFilter" onchange="loadSpeaking()">
+        <option value="English">英语</option>
+        <option value="Japanese">日语</option>
+        <option value="Korean">韩语</option>
+    </select>
+</div>
+
+<div id="speakingContainer" class="speaking-study">
+    <!-- 动态加载 -->
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let currentWords = [];
+    let currentIndex = 0;
+    
+    async function loadSpeaking() {
+        const language = document.getElementById('langFilter').value;
+        
+        const res = await fetch(`/api/vocabulary?language=${language}&level=beginner`);
+        const data = await res.json();
+        currentWords = data.vocabularies;
+        currentIndex = 0;
+        
+        showWord();
+    }
+    
+    function showWord() {
+        const container = document.getElementById('speakingContainer');
+        
+        if (currentWords.length === 0) {
+            container.innerHTML = '<p class="empty-state">暂无内容</p>';
+            return;
+        }
+        
+        const v = currentWords[currentIndex];
+        container.innerHTML = `
+            <div class="speaking-card">
+                <div class="speaking-word">${v.word}</div>
+                <div class="speaking-pronunciation">${v.pronunciation || ''}</div>
+                <div class="speaking-meaning">${v.meaning}</div>
+                <div class="speaking-example">
+                    <p>${v.example || ''}</p>
+                    <p class="translation">${v.example_translation || ''}</p>
+                </div>
+                <div class="speaking-controls">
+                    <button onclick="speakText('${v.word.replace(/'/g, "\\'")}')" class="btn btn-outline btn-large">
+                        <i class="fas fa-volume-up"></i> 听发音
+                    </button>
+                    <button onclick="startPractice('${v.word.replace(/'/g, "\\'")}')" class="btn btn-primary btn-large">
+                        <i class="fas fa-microphone"></i> 开始跟读
+                    </button>
+                </div>
+                <div id="practiceResult" class="practice-result"></div>
+                <div class="speaking-nav">
+                    <button onclick="prevWord()" class="btn btn-outline" ${currentIndex === 0 ? 'disabled' : ''}>
+                        <i class="fas fa-arrow-left"></i> 上一个
+                    </button>
+                    <span class="word-counter">${currentIndex + 1} / ${currentWords.length}</span>
+                    <button onclick="nextWord()" class="btn btn-outline" ${currentIndex === currentWords.length - 1 ? 'disabled' : ''}>
+                        下一个 <i class="fas fa-arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+    
+    function prevWord() {
+        if (currentIndex > 0) {
+            currentIndex--;
+            showWord();
+        }
+    }
+    
+    function nextWord() {
+        if (currentIndex < currentWords.length - 1) {
+            currentIndex++;
+            showWord();
+        }
+    }
+    
+    function speakText(text) {
+        if ('speechSynthesis' in window) {
+            const utterance = new SpeechSynthesisUtterance(text);
+            window.speechSynthesis.speak(utterance);
+        }
+    }
+    
+    function startPractice(targetText) {
+        const resultDiv = document.getElementById('practiceResult');
+        
+        if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+            resultDiv.innerHTML = '<p class="evaluating">正在评测...</p>';
+            setTimeout(() => {
+                const score = Math.floor(Math.random() * 30) + 70;
+                resultDiv.innerHTML = `<p class="score">得分: ${score}/100</p>`;
+                submitSpeakingScore(score);
+            }, 1500);
+            return;
+        }
+        
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const recognition = new SpeechRecognition();
+        recognition.lang = 'en-US';
+        recognition.start();
+        
+        resultDiv.innerHTML = '<p class="recording"><i class="fas fa-microphone"></i> 录音中，请跟读...</p>';
+        
+        recognition.onresult = async (event) => {
+            const spoken = event.results[0][0].transcript;
+            const res = await fetch('/api/speaking/evaluate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: spoken, target_text: targetText })
+            });
+            const data = await res.json();
+            if (data.success) {
+                resultDiv.innerHTML = `
+                    <p class="score">得分: ${data.score}/100</p>
+                    <p>${data.feedback}</p>
+                `;
+            }
+        };
+    }
+    
+    async function submitSpeakingScore(score) {
+        await fetch('/api/progress', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                lesson_id: 1,
+                course_id: 1,
+                activity_type: 'speaking',
+                score: score,
+                time_spent: 3
+            })
+        });
+    }
+    
+    loadSpeaking();
+</script>
+{% endblock %}

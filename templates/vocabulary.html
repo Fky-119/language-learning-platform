@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block title %}单词记忆 - 多语种学习平台{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>单词记忆</h1>
+    <p>通过卡片式学习记忆单词</p>
+</div>
+
+<div class="filter-bar">
+    <select id="langFilter" onchange="loadVocabulary()">
+        <option value="English">英语</option>
+        <option value="Japanese">日语</option>
+        <option value="Korean">韩语</option>
+    </select>
+    <select id="levelFilter" onchange="loadVocabulary()">
+        <option value="">全部等级</option>
+        <option value="beginner">入门</option>
+        <option value="intermediate">中级</option>
+        <option value="advanced">高级</option>
+    </select>
+</div>
+
+<div id="vocabContainer" class="vocab-study">
+    <!-- 动态加载 -->
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let currentVocab = [];
+    let currentIndex = 0;
+    
+    async function loadVocabulary() {
+        const language = document.getElementById('langFilter').value;
+        const level = document.getElementById('levelFilter').value;
+        
+        const res = await fetch(`/api/vocabulary?language=${language}&level=${level}`);
+        const data = await res.json();
+        currentVocab = data.vocabularies;
+        currentIndex = 0;
+        
+        showCard();
+    }
+    
+    function showCard() {
+        const container = document.getElementById('vocabContainer');
+        
+        if (currentVocab.length === 0) {
+            container.innerHTML = '<p class="empty-state">暂无单词</p>';
+            return;
+        }
+        
+        const v = currentVocab[currentIndex];
+        container.innerHTML = `
+            <div class="flashcard" onclick="this.classList.toggle('flipped')">
+                <div class="flashcard-inner">
+                    <div class="flashcard-front">
+                        <div class="flashcard-word">${v.word}</div>
+                        <div class="flashcard-pronunciation">${v.pronunciation || ''}</div>
+                    </div>
+                    <div class="flashcard-back">
+                        <div class="flashcard-meaning">${v.meaning}</div>
+                        <div class="flashcard-example">
+                            <p>${v.example || ''}</p>
+                            <p class="translation">${v.example_translation || ''}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="flashcard-controls">
+                <button onclick="prevCard()" class="btn btn-outline" ${currentIndex === 0 ? 'disabled' : ''}>
+                    <i class="fas fa-arrow-left"></i> 上一个
+                </button>
+                <span class="card-counter">${currentIndex + 1} / ${currentVocab.length}</span>
+                <button onclick="nextCard()" class="btn btn-outline" ${currentIndex === currentVocab.length - 1 ? 'disabled' : ''}>
+                    下一个 <i class="fas fa-arrow-right"></i>
+                </button>
+            </div>
+            <div class="flashcard-actions">
+                <button onclick="speakText('${v.word.replace(/'/g, "\\'")}')" class="btn btn-outline">
+                    <i class="fas fa-volume-up"></i> 发音
+                </button>
+                <button onclick="markLearned()" class="btn btn-primary">
+                    <i class="fas fa-check"></i> 已掌握
+                </button>
+            </div>
+        `;
+    }
+    
+    function prevCard() {
+        if (currentIndex > 0) {
+            currentIndex--;
+            showCard();
+        }
+    }
+    
+    function nextCard() {
+        if (currentIndex < currentVocab.length - 1) {
+            currentIndex++;
+            showCard();
+        }
+    }
+    
+    async function markLearned() {
+        await fetch('/api/progress', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                lesson_id: 1,
+                course_id: 1,
+                activity_type: 'vocabulary',
+                score: 100,
+                time_spent: 2
+            })
+        });
+        
+        alert('已记录学习进度！+5 XP');
+        nextCard();
+    }
+    
+    function speakText(text) {
+        if ('speechSynthesis' in window) {
+            const utterance = new SpeechSynthesisUtterance(text);
+            window.speechSynthesis.speak(utterance);
+        }
+    }
+    
+    loadVocabulary();
+</script>
+{% endblock %}

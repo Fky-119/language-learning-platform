@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}多语种学习平台{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="/" class="nav-logo">
+                <i class="fas fa-globe"></i>
+                <span>LinguaLearn</span>
+            </a>
+            <div class="nav-links">
+                <a href="/courses" class="nav-link">课程</a>
+                <a href="/community" class="nav-link">社区</a>
+                {% if user %}
+                <a href="/dashboard" class="nav-link">学习仪表盘</a>
+                <div class="nav-user">
+                    <span class="xp-badge"><i class="fas fa-star"></i> {{ user.total_xp }} XP</span>
+                    <a href="/profile" class="nav-link">{{ user.username }}</a>
+                    <button onclick="logout()" class="btn btn-outline">退出</button>
+                </div>
+                {% else %}
+                <a href="/login" class="btn btn-primary">登录</a>
+                <a href="/register" class="btn btn-outline">注册</a>
+                {% endif %}
+            </div>
+        </div>
+    </nav>
+
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer">
+        <div class="footer-container">
+            <p>LinguaLearn - 沉浸式多语种学习平台</p>
+        </div>
+    </footer>
+
+    <script>
+        async function logout() {
+            await fetch('/api/logout', { method: 'POST' });
+            window.location.href = '/';
+        }
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

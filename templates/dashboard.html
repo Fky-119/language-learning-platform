@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+
+{% block title %}学习仪表盘 - 多语种学习平台{% endblock %}
+
+{% block content %}
+<div id="dashboardContent">
+    <!-- 动态加载 -->
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    async function loadDashboard() {
+        const res = await fetch('/api/dashboard');
+        const data = await res.json();
+        
+        if (!data.success) {
+            window.location.href = '/login';
+            return;
+        }
+        
+        const user = data.user;
+        const stats = data.stats;
+        const recommendations = data.recommendations;
+        const achievements = data.achievements;
+        
+        let html = `
+            <div class="dashboard-header">
+                <div class="user-welcome">
+                    <h1>欢迎回来, ${user.username}!</h1>
+                    <div class="level-badge">Level ${user.level}</div>
+                </div>
+                <div class="xp-bar">
+                    <div class="xp-fill" style="width: ${(user.total_xp % 100)}%"></div>
+                    <span>${user.total_xp} XP / ${(user.level) * 100} XP 升级</span>
+                </div>
+            </div>
+            
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <i class="fas fa-fire"></i>
+                    <span class="stat-value">${user.streak}</span>
+                    <span class="stat-label">连续学习(天)</span>
+                </div>
+                <div class="stat-card">
+                    <i class="fas fa-star"></i>
+                    <span class="stat-value">${stats.today_xp}</span>
+                    <span class="stat-label">今日XP</span>
+                </div>
+                <div class="stat-card">
+                    <i class="fas fa-chart-line"></i>
+                    <span class="stat-value">${stats.weekly_xp}</span>
+                    <span class="stat-label">本周XP</span>
+                </div>
+                <div class="stat-card">
+                    <i class="fas fa-clock"></i>
+                    <span class="stat-value">${Math.floor(stats.total_time / 60)}</span>
+                    <span class="stat-label">学习时长(分钟)</span>
+                </div>
+            </div>
+            
+            <div class="dashboard-section">
+                <h2><i class="fas fa-compass"></i> 为你推荐</h2>
+                <div class="recommendations-list">
+        `;
+        
+        if (recommendations.length === 0) {
+            html += '<p class="empty-state">暂无推荐，先开始学习吧！</p>';
+        } else {
+            recommendations.forEach(rec => {
+                const levelMap = { 'beginner': '入门', 'intermediate': '中级', 'advanced': '高级' };
+                html += `
+                    <div class="recommendation-card">
+                        <div class="rec-info">
+                            <h4>${rec.lesson_title}</h4>
+                            <p>${rec.course_title}</p>
+                            <div class="rec-meta">
+                                <span class="language-tag">${rec.language}</span>
+                                <span class="level-tag ${rec.level}">${levelMap[rec.level]}</span>
+                                <span class="type-tag">${rec.type}</span>
+                            </div>
+                            <p class="rec-reason">${rec.reason}</p>
+                        </div>
+                        <a href="/lesson/${rec.lesson_id}" class="btn btn-primary">开始学习</a>
+                    </div>
+                `;
+            });
+        }
+        
+        html += `
+                </div>
+            </div>
+            
+            <div class="dashboard-section">
+                <h2><i class="fas fa-trophy"></i> 最近成就</h2>
+                <div class="achievements-list">
+        `;
+        
+        if (achievements.length === 0) {
+            html += '<p class="empty-state">还没有获得成就，继续学习吧！</p>';
+        } else {
+            achievements.forEach(ach => {
+                html += `
+                    <div class="achievement-card earned">
+                        <div class="achievement-icon"><i class="fas fa-medal"></i></div>
+                        <div class="achievement-info">
+                            <h4>${ach.title}</h4>
+                            <p>${ach.description}</p>
+                        </div>
+                        <span class="xp-reward">+${ach.xp_reward} XP</span>
+                    </div>
+                `;
+            });
+        }
+        
+        html += `
+                </div>
+                <a href="/profile" class="btn btn-outline">查看全部成就</a>
+            </div>
+            
+            <div class="dashboard-section">
+                <h2><i class="fas fa-rocket"></i> 快速开始</h2>
+                <div class="quick-links">
+                    <a href="/vocabulary" class="quick-link">
+                        <i class="fas fa-book"></i>
+                        <span>单词记忆</span>
+                    </a>
+                    <a href="/grammar" class="quick-link">
+                        <i class="fas fa-pen"></i>
+                        <span>语法练习</span>
+                    </a>
+                    <a href="/listening" class="quick-link">
+                        <i class="fas fa-headphones"></i>
+                        <span>听力训练</span>
+                    </a>
+                    <a href="/speaking" class="quick-link">
+                        <i class="fas fa-microphone"></i>
+                        <span>口语跟读</span>
+                    </a>
+                </div>
+            </div>
+        `;
+        
+        document.getElementById('dashboardContent').innerHTML = html;
+    }
+    
+    loadDashboard();
+</script>
+{% endblock %}

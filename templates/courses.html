@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block title %}课程 - 多语种学习平台{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>课程中心</h1>
+    <p>选择你感兴趣的语言和课程开始学习</p>
+</div>
+
+<div class="filter-bar">
+    <select id="languageFilter" onchange="loadCourses()">
+        <option value="">全部语言</option>
+        <option value="English">英语</option>
+        <option value="Japanese">日语</option>
+        <option value="Korean">韩语</option>
+    </select>
+    <select id="levelFilter" onchange="loadCourses()">
+        <option value="">全部等级</option>
+        <option value="beginner">入门</option>
+        <option value="intermediate">中级</option>
+        <option value="advanced">高级</option>
+    </select>
+</div>
+
+<div id="coursesList" class="courses-grid">
+    <!-- 动态加载 -->
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    async function loadCourses() {
+        const language = document.getElementById('languageFilter').value;
+        const level = document.getElementById('levelFilter').value;
+        
+        let url = '/api/courses?';
+        if (language) url += `language=${language}&`;
+        if (level) url += `level=${level}`;
+        
+        const res = await fetch(url);
+        const data = await res.json();
+        
+        const container = document.getElementById('coursesList');
+        container.innerHTML = '';
+        
+        if (data.courses.length === 0) {
+            container.innerHTML = '<p class="empty-state">暂无课程</p>';
+            return;
+        }
+        
+        data.courses.forEach(course => {
+            const levelMap = { 'beginner': '入门', 'intermediate': '中级', 'advanced': '高级' };
+            const card = document.createElement('div');
+            card.className = 'course-card';
+            card.innerHTML = `
+                <div class="course-header">
+                    <span class="language-tag">${course.language}</span>
+                    <span class="level-tag ${course.level}">${levelMap[course.level]}</span>
+                </div>
+                <h3>${course.title}</h3>
+                <p>${course.description}</p>
+                <div class="course-meta">
+                    <span><i class="fas fa-book"></i> ${course.total_lessons} 节课</span>
+                    <span><i class="fas fa-star"></i> ${course.xp_reward} XP</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" style="width: ${course.progress}%"></div>
+                </div>
+                <p class="progress-text">${course.completed_lessons}/${course.total_lessons} 已完成</p>
+                <a href="/course/${course.id}" class="btn btn-primary btn-block">开始学习</a>
+            `;
+            container.appendChild(card);
+        });
+    }
+    
+    // 从URL参数读取筛选条件
+    const urlParams = new URLSearchParams(window.location.search);
+    const langParam = urlParams.get('language');
+    if (langParam) {
+        document.getElementById('languageFilter').value = langParam;
+    }
+    
+    loadCourses();
+</script>
+{% endblock %}

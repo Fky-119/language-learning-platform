@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+
+{% block title %}课程详情 - 多语种学习平台{% endblock %}
+
+{% block content %}
+<div id="courseContent">
+    <!-- 动态加载 -->
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const courseId = {{ course_id }};
+    
+    async function loadCourse() {
+        const res = await fetch(`/api/course/${courseId}`);
+        const data = await res.json();
+        
+        if (!data.success) {
+            document.getElementById('courseContent').innerHTML = '<p>课程不存在</p>';
+            return;
+        }
+        
+        const course = data.course;
+        const lessons = data.lessons;
+        const levelMap = { 'beginner': '入门', 'intermediate': '中级', 'advanced': '高级' };
+        
+        const completedCount = lessons.filter(l => l.completed).length;
+        const progress = lessons.length > 0 ? Math.round((completedCount / lessons.length) * 100) : 0;
+        
+        let html = `
+            <div class="course-hero">
+                <h1>${course.title}</h1>
+                <p>${course.description}</p>
+                <div class="course-tags">
+                    <span class="language-tag">${course.language}</span>
+                    <span class="level-tag ${course.level}">${levelMap[course.level]}</span>
+                    <span class="xp-tag"><i class="fas fa-star"></i> ${course.xp_reward} XP</span>
+                </div>
+                <div class="course-progress">
+                    <div class="progress-bar large">
+                        <div class="progress-fill" style="width: ${progress}%"></div>
+                    </div>
+                    <span>${progress}% 完成 (${completedCount}/${lessons.length})</span>
+                </div>
+            </div>
+            
+            <div class="lessons-list">
+                <h2>课程章节</h2>
+        `;
+        
+        lessons.forEach((lesson, index) => {
+            const typeMap = {
+                'pronunciation': '发音',
+                'vocabulary': '词汇',
+                'grammar': '语法',
+                'speaking': '口语',
+                'listening': '听力'
+            };
+            
+            html += `
+                <div class="lesson-item ${lesson.completed ? 'completed' : ''}">
+                    <div class="lesson-number">${index + 1}</div>
+                    <div class="lesson-info">
+                        <h4>${lesson.title}</h4>
+                        <p>${lesson.content}</p>
+                        <div class="lesson-meta">
+                            <span class="type-tag">${typeMap[lesson.type] || lesson.type}</span>
+                            <span><i class="fas fa-clock"></i> ${lesson.duration} 分钟</span>
+                            <span><i class="fas fa-star"></i> ${lesson.xp_reward} XP</span>
+                        </div>
+                    </div>
+                    <div class="lesson-action">
+                        ${lesson.completed 
+                            ? '<span class="completed-badge"><i class="fas fa-check"></i> 已完成</span>'
+                            : `<a href="/lesson/${lesson.id}" class="btn btn-primary">开始学习</a>`
+                        }
+                    </div>
+                </div>
+            `;
+        });
+        
+        html += '</div>';
+        document.getElementById('courseContent').innerHTML = html;
+    }
+    
+    loadCourse();
+</script>
+{% endblock %}

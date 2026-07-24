@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}注册 - 多语种学习平台{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+    <div class="auth-card">
+        <h2>创建账号</h2>
+        <p>开始你的语言学习之旅</p>
+        <form id="registerForm">
+            <div class="form-group">
+                <label>用户名</label>
+                <input type="text" name="username" required placeholder="请输入用户名">
+            </div>
+            <div class="form-group">
+                <label>邮箱</label>
+                <input type="email" name="email" required placeholder="请输入邮箱">
+            </div>
+            <div class="form-group">
+                <label>密码</label>
+                <input type="password" name="password" required placeholder="请输入密码">
+            </div>
+            <div class="form-group">
+                <label>学习目标语言</label>
+                <select name="target_languages">
+                    <option value="English">英语</option>
+                    <option value="Japanese">日语</option>
+                    <option value="Korean">韩语</option>
+                    <option value="English,Japanese">英语 + 日语</option>
+                    <option value="English,Korean">英语 + 韩语</option>
+                    <option value="English,Japanese,Korean">全部</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">注册</button>
+        </form>
+        <p class="auth-link">已有账号？<a href="/login">立即登录</a></p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById('registerForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const formData = new FormData(e.target);
+        const data = {
+            username: formData.get('username'),
+            email: formData.get('email'),
+            password: formData.get('password'),
+            target_languages: formData.get('target_languages')
+        };
+        
+        const res = await fetch('/api/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+        
+        const result = await res.json();
+        if (result.success) {
+            window.location.href = '/dashboard';
+        } else {
+            alert(result.message);
+        }
+    });
+</script>
+{% endblock %}

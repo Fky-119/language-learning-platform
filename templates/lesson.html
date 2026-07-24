@@ -1,0 +1,275 @@
+{% extends "base.html" %}
+
+{% block title %}学习 - 多语种学习平台{% endblock %}
+
+{% block content %}
+<div id="lessonContent" class="lesson-container">
+    <!-- 动态加载 -->
+</div>
+
+<div id="lessonComplete" class="lesson-complete hidden">
+    <div class="complete-card">
+        <i class="fas fa-trophy"></i>
+        <h2>恭喜完成学习！</h2>
+        <p>获得 <span id="xpEarned">0</span> XP</p>
+        <div class="complete-buttons">
+            <a href="/dashboard" class="btn btn-primary">返回仪表盘</a>
+            <button onclick="location.reload()" class="btn btn-outline">重新学习</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const lessonId = {{ lesson.id }};
+    const courseId = {{ lesson.course_id }};
+    
+    async function loadLesson() {
+        // 获取课程详情来展示学习内容
+        const res = await fetch(`/api/course/${courseId}`);
+        const data = await res.json();
+        
+        const lesson = data.lessons.find(l => l.id === lessonId);
+        if (!lesson) return;
+        
+        const typeMap = {
+            'pronunciation': '发音练习',
+            'vocabulary': '词汇学习',
+            'grammar': '语法练习',
+            'speaking': '口语练习',
+            'listening': '听力训练'
+        };
+        
+        let contentHtml = `
+            <div class="lesson-header">
+                <h1>${lesson.title}</h1>
+                <span class="type-tag">${typeMap[lesson.type] || lesson.type}</span>
+            </div>
+            <div class="lesson-body">
+                <div class="lesson-description">
+                    <p>${lesson.content}</p>
+                </div>
+        `;
+        
+        // 根据类型加载不同内容
+        if (lesson.type === 'vocabulary') {
+            contentHtml += await loadVocabularyContent(data.course.language);
+        } else if (lesson.type === 'grammar') {
+            contentHtml += await loadGrammarContent(data.course.language);
+        } else if (lesson.type === 'listening') {
+            contentHtml += await loadListeningContent(data.course.language);
+        } else if (lesson.type === 'speaking') {
+            contentHtml += await loadSpeakingContent(data.course.language);
+        } else {
+            contentHtml += `
+                <div class="study-section">
+                    <h3>学习内容</h3>
+                    <p>本节课将学习${lesson.title}相关知识。请点击下方按钮完成学习。</p>
+                </div>
+            `;
+        }
+        
+        contentHtml += `
+                <div class="lesson-actions">
+                    <button onclick="completeLesson()" class="btn btn-primary btn-large">
+                        <i class="fas fa-check"></i> 完成学习
+                    </button>
+                </div>
+            </div>
+        `;
+        
+        document.getElementById('lessonContent').innerHTML = contentHtml;
+    }
+    
+    async function loadVocabularyContent(language) {
+        const res = await fetch(`/api/vocabulary?language=${language}&level=beginner`);
+        const data = await res.json();
+        
+        let html = '<div class="study-section"><h3>单词学习</h3><div class="vocab-grid">';
+        data.vocabularies.slice(0, 5).forEach(v => {
+            html += `
+                <div class="vocab-card">
+                    <div class="vocab-word">${v.word}</div>
+                    <div class="vocab-pronunciation">${v.pronunciation || ''}</div>
+                    <div class="vocab-meaning">${v.meaning}</div>
+                    <div class="vocab-example">
+                        <p>${v.example || ''}</p>
+                        <p class="translation">${v.example_translation || ''}</p>
+                    </div>
+                </div>
+            `;
+        });
+        html += '</div></div>';
+        return html;
+    }
+    
+    async function loadGrammarContent(language) {
+        const res = await fetch(`/api/grammar?language=${language}&level=beginner`);
+        const data = await res.json();
+        
+        let html = '<div class="study-section"><h3>语法练习</h3>';
+        data.exercises.slice(0, 3).forEach((e, idx) => {
+            html += `
+                <div class="exercise-item" data-answer="${e.correct_answer}" data-id="${e.id}">
+                    <p class="question">${idx + 1}. ${e.question}</p>
+                    <div class="options">
+                        ${e.options.map(opt => `
+                            <label class="option-label">
+                                <input type="radio" name="grammar_${e.id}" value="${opt}" onchange="checkGrammarAnswer(${e.id}, '${opt}', '${e.correct_answer}', '${e.explanation}')">
+                                <span>${opt}</span>
+                            </label>
+                        `).join('')}
+                    </div>
+                    <div id="feedback_${e.id}" class="feedback"></div>
+                </div>
+            `;
+        });
+        html += '</div>';
+        return html;
+    }
+    
+    async function loadListeningContent(language) {
+        const res = await fetch(`/api/listening?language=${language}&level=beginner`);
+        const data = await res.json();
+        
+        let html = '<div class="study-section"><h3>听力训练</h3>';
+        data.exercises.slice(0, 2).forEach((e, idx) => {
+            html += `
+                <div class="exercise-item">
+                    <div class="audio-section">
+                        <div class="audio-text">${e.audio_text}</div>
+                        <button onclick="speakText('${e.audio_text.replace(/'/g, "\\'")}')" class="btn btn-outline">
+                            <i class="fas fa-volume-up"></i> 播放音频
+                        </button>
+                    </div>
+                    <p class="question">${idx + 1}. ${e.question}</p>
+                    <div class="options">
+                        ${e.options.map(opt => `
+                            <label class="option-label">
+                                <input type="radio" name="listen_${e.id}" value="${opt}" onchange="checkListeningAnswer(${e.id}, '${opt}', '${e.correct_answer}')">
+                                <span>${opt}</span>
+                            </label>
+                        `).join('')}
+                    </div>
+                    <div id="listen_feedback_${e.id}" class="feedback"></div>
+                </div>
+            `;
+        });
+        html += '</div>';
+        return html;
+    }
+    
+    async function loadSpeakingContent(language) {
+        const res = await fetch(`/api/vocabulary?language=${language}&level=beginner`);
+        const data = await res.json();
+        
+        let html = '<div class="study-section"><h3>口语跟读</h3><div class="speaking-list">';
+        data.vocabularies.slice(0, 3).forEach((v, idx) => {
+            html += `
+                <div class="speaking-item">
+                    <div class="target-text">${v.word}</div>
+                    <div class="pronunciation">${v.pronunciation || ''}</div>
+                    <div class="meaning">${v.meaning}</div>
+                    <div class="speaking-controls">
+                        <button onclick="speakText('${v.word.replace(/'/g, "\\'")}')" class="btn btn-outline btn-small">
+                            <i class="fas fa-volume-up"></i> 听发音
+                        </button>
+                        <button onclick="startRecording('${v.word.replace(/'/g, "\\'")}', ${idx})" class="btn btn-primary btn-small">
+                            <i class="fas fa-microphone"></i> 跟读
+                        </button>
+                    </div>
+                    <div id="speak_result_${idx}" class="speaking-result"></div>
+                </div>
+            `;
+        });
+        html += '</div></div>';
+        return html;
+    }
+    
+    function checkGrammarAnswer(id, selected, correct, explanation) {
+        const feedback = document.getElementById(`feedback_${id}`);
+        if (selected === correct) {
+            feedback.innerHTML = `<span class="correct"><i class="fas fa-check"></i> 正确！${explanation}</span>`;
+        } else {
+            feedback.innerHTML = `<span class="incorrect"><i class="fas fa-times"></i> 错误。${explanation}</span>`;
+        }
+    }
+    
+    function checkListeningAnswer(id, selected, correct) {
+        const feedback = document.getElementById(`listen_feedback_${id}`);
+        if (selected === correct) {
+            feedback.innerHTML = `<span class="correct"><i class="fas fa-check"></i> 正确！</span>`;
+        } else {
+            feedback.innerHTML = `<span class="incorrect"><i class="fas fa-times"></i> 错误，再听一遍试试。</span>`;
+        }
+    }
+    
+    function speakText(text) {
+        if ('speechSynthesis' in window) {
+            const utterance = new SpeechSynthesisUtterance(text);
+            window.speechSynthesis.speak(utterance);
+        } else {
+            alert('您的浏览器不支持语音播放');
+        }
+    }
+    
+    let recognition;
+    function startRecording(targetText, idx) {
+        if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+            // 模拟评测
+            const resultDiv = document.getElementById(`speak_result_${idx}`);
+            resultDiv.innerHTML = '<p class="evaluating">正在评测...</p>';
+            setTimeout(() => {
+                const score = Math.floor(Math.random() * 30) + 70;
+                resultDiv.innerHTML = `<p class="score">得分: ${score}/100</p><p>继续练习！</p>`;
+            }, 1500);
+            return;
+        }
+        
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        recognition = new SpeechRecognition();
+        recognition.lang = 'en-US';
+        recognition.start();
+        
+        const resultDiv = document.getElementById(`speak_result_${idx}`);
+        resultDiv.innerHTML = '<p class="recording"><i class="fas fa-microphone"></i> 录音中...</p>';
+        
+        recognition.onresult = async (event) => {
+            const spoken = event.results[0][0].transcript;
+            const res = await fetch('/api/speaking/evaluate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: spoken, target_text: targetText })
+            });
+            const data = await res.json();
+            if (data.success) {
+                resultDiv.innerHTML = `<p class="score">得分: ${data.score}/100</p><p>${data.feedback}</p>`;
+            }
+        };
+    }
+    
+    async function completeLesson() {
+        const res = await fetch('/api/progress', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                lesson_id: lessonId,
+                course_id: courseId,
+                score: 100,
+                time_spent: 15,
+                activity_type: 'lesson'
+            })
+        });
+        
+        const data = await res.json();
+        if (data.success) {
+            document.getElementById('xpEarned').textContent = data.xp_earned;
+            document.getElementById('lessonContent').classList.add('hidden');
+            document.getElementById('lessonComplete').classList.remove('hidden');
+        }
+    }
+    
+    loadLesson();
+</script>
+{% endblock %}

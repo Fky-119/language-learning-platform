@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+
+{% block title %}个人中心 - 多语种学习平台{% endblock %}
+
+{% block content %}
+<div id="profileContent">
+    <!-- 动态加载 -->
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    async function loadProfile() {
+        const [userRes, progressRes, achievementsRes] = await Promise.all([
+            fetch('/api/user'),
+            fetch('/api/progress'),
+            fetch('/api/achievements')
+        ]);
+        
+        const userData = await userRes.json();
+        const progressData = await progressRes.json();
+        const achievementsData = await achievementsRes.json();
+        
+        if (!userData.success) {
+            window.location.href = '/login';
+            return;
+        }
+        
+        const user = userData.user;
+        const progress = progressData;
+        const achievements = achievementsData.achievements;
+        
+        let html = `
+            <div class="profile-header">
+                <div class="profile-avatar">${user.username[0].toUpperCase()}</div>
+                <div class="profile-info">
+                    <h1>${user.username}</h1>
+                    <p>${user.email}</p>
+                    <div class="profile-tags">
+                        <span class="level-badge">Level ${user.level}</span>
+                        <span class="xp-badge"><i class="fas fa-star"></i> ${user.total_xp} XP</span>
+                        <span class="streak-badge"><i class="fas fa-fire"></i> ${user.streak} 天连续</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="profile-section">
+                <h2>学习目标</h2>
+                <p>目标语言: ${user.target_languages}</p>
+                <p>每日目标: ${user.daily_goal} 分钟</p>
+            </div>
+            
+            <div class="profile-section">
+                <h2>学习统计</h2>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <span class="stat-value">${progress.overview.completed_lessons}</span>
+                        <span class="stat-label">已完成课程</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-value">${progress.overview.progress_percentage}%</span>
+                        <span class="stat-label">总体进度</span>
+                    </div>
+                </div>
+                
+                <h3>按语言统计</h3>
+                <div class="language-stats">
+                    ${progress.language_stats.map(s => `
+                        <div class="lang-stat-bar">
+                            <span class="lang-name">${s.language}</span>
+                            <div class="stat-bar">
+                                <div class="stat-bar-fill" style="width: ${Math.min(s.completed * 10, 100)}%"></div>
+                            </div>
+                            <span class="lang-count">${s.completed}</span>
+                        </div>
+                    `).join('')}
+                </div>
+                
+                <h3>按类型统计</h3>
+                <div class="type-stats">
+                    ${progress.type_stats.map(s => `
+                        <div class="type-stat-item">
+                            <span class="type-name">${s.type}</span>
+                            <span class="type-count">${s.completed} 完成</span>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+            
+            <div class="profile-section">
+                <h2>成就徽章</h2>
+                <div class="achievements-grid">
+                    ${achievements.map(ach => `
+                        <div class="achievement-badge ${ach.earned ? 'earned' : 'locked'}">
+                            <div class="badge-icon">
+                                <i class="fas ${ach.earned ? 'fa-medal' : 'fa-lock'}"></i>
+                            </div>
+                            <h4>${ach.title}</h4>
+                            <p>${ach.description}</p>
+                            <span class="badge-xp">+${ach.xp_reward} XP</span>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+            
+            <div class="profile-section">
+                <h2>最近活动</h2>
+                <div class="activities-list">
+                    ${progress.recent_activities.map(a => `
+                        <div class="activity-item">
+                            <div class="activity-icon">
+                                <i class="fas fa-check-circle"></i>
+                            </div>
+                            <div class="activity-info">
+                                <p>${a.details || a.activity_type}</p>
+                                <span class="activity-xp">+${a.xp_earned} XP</span>
+                            </div>
+                            <span class="activity-date">${new Date(a.created_at).toLocaleDateString()}</span>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        `;
+        
+        document.getElementById('profileContent').innerHTML = html;
+    }
+    
+    loadProfile();
+</script>
+{% endblock %}
