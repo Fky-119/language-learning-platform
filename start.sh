@@ -1,8 +1,17 @@
 #!/bin/bash
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" &>/dev/null && pwd)
+cd "$SCRIPT_DIR"
+
 echo "============================================"
 echo "  多语种在线教育平台 - Linux/Mac 启动脚本"
 echo "============================================"
 echo ""
+
+if [ ! -f "requirements.txt" ]; then
+    echo "错误：未找到 requirements.txt 文件"
+    echo "请确保在项目根目录运行此脚本"
+    exit 1
+fi
 
 if [ ! -d "venv" ]; then
     echo "[1/3] 正在创建虚拟环境..."
